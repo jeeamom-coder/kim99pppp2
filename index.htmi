@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌿 숲속의 오두막 랜덤 발표자 추첨기</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 자연스럽고 따뜻한 한글/영문 폰트 -->
+    <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@300;400;700;900&family=Outfit:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Canvas-Confetti (당첨 축하용 고화질 폭죽 라이브러리) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Gowun Batang', sans-serif;
+            /* 아침 숲속 햇살이 내리쬐는 듯한 부드럽고 따뜻한 그라데이션 */
+            background: linear-gradient(135deg, #fefcf6 0%, #f4ebd9 50%, #e1ecd2 100%);
+            overflow-x: hidden;
+            color: #2e3c28; /* 깊은 올리브 브라운 컬러로 텍스트 가독성 확보 */
+        }
+        
+        /* ----------------------------------------------------
+           [숲속 테마 컬러 커스터마이징 가이드]
+           - 숲의 조명과 따스함을 조절할 수 있는 색상 변수들입니다.
+           ---------------------------------------------------- */
+        :root {
+            --forest-green: 46, 117, 89;
+            --warm-amber: 217, 119, 6;
+            --soft-sage: 143, 180, 145;
+        }
+
+        /* 부드러운 자연광 그림자 효과 */
+        .forest-shadow {
+            box-shadow: 0 15px 35px -5px rgba(46, 60, 40, 0.08), 0 5px 15px -5px rgba(46, 60, 40, 0.04);
+            border: 1px solid rgba(225, 236, 210, 0.8);
+        }
+
+        .forest-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+
+        /* 따뜻한 나뭇잎 및 숲의 햇살 효과 */
+        .sunbeam {
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(253, 224, 71, 0.18) 0%, rgba(253, 224, 71, 0) 70%);
+            top: -100px;
+            right: -100px;
+        }
+        .forest-mist {
+            width: 700px;
+            height: 700px;
+            background: radial-gradient(circle, rgba(143, 180, 145, 0.15) 0%, rgba(143, 180, 145, 0) 75%);
+            bottom: -200px;
+            left: -200px;
+        }
+
+        @keyframes floatLeaf {
+            0% { transform: translateY(0) rotate(0deg) translateX(0); opacity: 0; }
+            10% { opacity: 0.6; }
+            90% { opacity: 0.6; }
+            100% { transform: translateY(-100vh) rotate(360deg) translateX(50px); opacity: 0; }
+        }
+
+        .leaf-particle {
+            position: absolute;
+            pointer-events: none;
+            z-index: 1;
+            fill: #8fb491;
+            opacity: 0;
+            animation: floatLeaf 15s linear infinite;
+        }
+
+        /* 슬롯 머신 내부 자연 테마 디자인 */
+        .slot-window {
+            height: 140px;
+            overflow: hidden;
+            position: relative;
+            background: linear-gradient(to bottom, 
+                rgba(235, 228, 213, 0.95) 0%, 
+                rgba(253, 251, 247, 0.6) 25%, 
+                rgba(253, 251, 247, 0.6) 75%, 
+                rgba(235, 228, 213, 0.95) 100%
+            );
+            border: 2px solid #ccd8b3;
+        }
+
+        /* 슬롯 입체적인 음영 마스크 */
+        .slot-window::before, .slot-window::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 40px;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .slot-window::before {
+            top: 0;
+            background: linear-gradient(to bottom, rgba(235, 228, 213, 1), rgba(235, 228, 213, 0));
+        }
+        .slot-window::after {
+            bottom: 0;
+            background: linear-gradient(to top, rgba(235, 228, 213, 1), rgba(235, 228, 213, 0));
+        }
+
+        .slot-reel {
+            will-change: transform;
+        }
+
+        .slot-item {
+            height: 140px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            font-weight: 900;
+            letter-spacing: -0.05em;
+        }
+
+        /* 당첨자 포근한 팝업 효과 */
+        @keyframes warmZoom {
+            0% { transform: scale(0.4); opacity: 0; filter: blur(5px); }
+            70% { transform: scale(1.05); filter: blur(0); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .winner-animation {
+            animation: warmZoom 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.15) forwards;
+        }
+
+        /* 스크롤바 감성 커스텀 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(225, 236, 210, 0.3);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(46, 117, 89, 0.3);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(46, 117, 89, 0.5);
+        }
+    </style>
+</head>
+<body class="min-h-screen relative flex flex-col justify-between py-8 px-4 md:px-8 selection:bg-emerald-200 selection:text-emerald-900">
+
+    <!-- 따스한 햇살 광원과 숲속 안개 안개 효과 -->
+    <div class="absolute sunbeam rounded-full pointer-events-none blur-3xl"></div>
+    <div class="absolute forest-mist rounded-full pointer-events-none blur-3xl"></div>
+
+    <!-- 바람에 흩날리는 나뭇잎들 (데코레이션) -->
+    <svg class="leaf-particle" style="left: 10%; width: 24px; height: 24px; animation-duration: 18s; animation-delay: 0s;" viewBox="0 0 24 24">
+        <path d="M17,8C8,10 5.9,16.17 3.82,21.34L5.71,22L6.66,19.7C9,20.87 11,20 12,19C15,16 18,8 18,8M12,17C11.5,17 9.5,15.5 11,13C12,11.3 14.5,10.5 15,10.5C14.5,12 13.5,15 12,17Z"/>
+    </svg>
+    <svg class="leaf-particle" style="left: 45%; width: 18px; height: 18px; animation-duration: 14s; animation-delay: 3s;" viewBox="0 0 24 24">
+        <path d="M17,8C8,10 5.9,16.17 3.82,21.34L5.71,22L6.66,19.7C9,20.87 11,20 12,19C15,16 18,8 18,8M12,17C11.5,17 9.5,15.5 11,13C12,11.3 14.5,10.5 15,10.5C14.5,12 13.5,15 12,17Z"/>
+    </svg>
+    <svg class="leaf-particle" style="left: 80%; width: 20px; height: 20px; animation-duration: 22s; animation-delay: 1s;" viewBox="0 0 24 24">
+        <path d="M17,8C8,10 5.9,16.17 3.82,21.34L5.71,22L6.66,19.7C9,20.87 11,20 12,19C15,16 18,8 18,8M12,17C11.5,17 9.5,15.5 11,13C12,11.3 14.5,10.5 15,10.5C14.5,12 13.5,15 12,17Z"/>
+    </svg>
+
+    <header class="w-full max-w-6xl mx-auto mb-8 text-center relative z-10">
+        <div class="inline-flex items-center gap-2.5 px-4 py-2 bg-emerald-50/95 backdrop-blur-md rounded-full border border-emerald-200/50 mb-4 forest-shadow">
+            <span class="flex h-2.5 w-2.5 relative">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+            </span>
+            <span class="text-xs font-bold text-emerald-800 tracking-wider uppercase font-mono">🌲 FOREST CABIN RAFFLE v3.0</span>
+        </div>
+        <h1 class="text-3xl md:text-5xl font-black tracking-tight text-emerald-950 mb-3" style="font-family: 'Gowun Batang', serif;">
+            숲속의 <span class="text-emerald-700">따뜻한 추첨기</span> 🍂
+        </h1>
+        <p class="text-emerald-800/80 text-sm md:text-base max-w-lg mx-auto font-normal leading-relaxed">
+            나뭇잎 소리와 새들의 지저귐이 가득한 따사로운 숲속 공간!<br>부드럽고 긴장감 넘치는 감성 슬롯으로 특별한 만남을 시작해 보세요.
+        </p>
+    </header>
+
+    <main class="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start relative z-10 flex-grow mb-16">
+        
+        <!-- 왼쪽 패널: 도토리 설정 상자 -->
+        <section class="lg:col-span-5 forest-card rounded-3xl p-6 forest-shadow flex flex-col gap-5">
+            <div>
+                <div class="flex justify-between items-center mb-3">
+                    <label for="namesInput" class="text-sm font-bold tracking-wide text-emerald-950 flex items-center gap-2">
+                        <i class="fa-solid fa-leaf text-emerald-600"></i> 참가자 명단 채우기
+                    </label>
+                    <button onclick="loadSampleData()" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/60 px-3 py-1.5 rounded-xl transition duration-200 flex items-center gap-1.5 font-semibold">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> 숲의 요정 샘플
+                    </button>
+                </div>
+                <!-- 사용자 명단 입력 창 (줄바꿈 또는 쉼표 구분) -->
+                <textarea id="namesInput" rows="6" 
+                    class="w-full bg-stone-50/60 border border-stone-200 hover:border-emerald-300 focus:border-emerald-500 rounded-2xl p-4 text-emerald-950 placeholder-stone-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 transition-all font-sans leading-relaxed text-sm"
+                    placeholder="새로운 인연의 이름을 적어보세요.&#10;줄바꿈(Enter) 혹은 쉼표(,)로 각 참가자를 나눕니다."></textarea>
+                <div class="flex justify-between mt-2 text-xs text-emerald-800/70">
+                    <span id="nameCountBadge" class="bg-stone-100 px-2 py-1 rounded-lg border border-stone-200/50 font-semibold">현재 참가: 0명</span>
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-circle-info"></i> 중복된 이름 자동 필터링</span>
+                </div>
+            </div>
+
+            <!-- 당첨자 수 및 청각 테마 제어 -->
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="winnerCount" class="block text-sm font-bold text-emerald-950 mb-2.5 flex items-center gap-2">
+                        <i class="fa-solid fa-feather text-amber-600"></i> 선발할 인원수
+                    </label>
+                    <div class="relative">
+                        <input type="number" id="winnerCount" min="1" value="1"
+                            class="w-full bg-stone-50 border border-stone-200 focus:border-emerald-500 rounded-xl py-3 pl-4 pr-10 text-emerald-950 font-bold focus:outline-none focus:ring-4 focus:ring-emerald-500/10 transition-all">
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-stone-500 font-bold">명</span>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-emerald-950 mb-2.5 flex items-center gap-2">
+                        <i class="fa-solid fa-music text-emerald-600"></i> 자연의 울림
+                    </label>
+                    <button id="soundToggleBtn" onclick="toggleSound()" 
+                        class="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition duration-200">
+                        <i class="fa-solid fa-volume-high" id="soundIcon"></i>
+                        <span id="soundText" class="text-sm">효과음 ON</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 롤링 지속 시간 조절 바 -->
+            <div>
+                <div class="flex justify-between text-xs text-emerald-800/80 font-bold mb-2">
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-hourglass-half text-amber-600"></i> 슬롯 회전 시간</span>
+                    <span id="durationVal" class="text-emerald-900">4초 (보통)</span>
+                </div>
+                <input type="range" id="spinDuration" min="3" max="7" value="4" step="1"
+                    class="w-full h-1.5 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
+                    oninput="document.getElementById('durationVal').innerText = this.value + '초' + (this.value <= 4 ? ' (빠름)' : ' (차분한 긴장감)')">
+            </div>
+
+            <!-- 추첨 실행 및 초기화 버튼 -->
+            <div class="flex gap-3 mt-2">
+                <button onclick="resetAll()" class="w-1/3 bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 py-4 px-3 rounded-xl font-bold flex items-center justify-center gap-2 transition duration-200">
+                    <i class="fa-solid fa-arrow-rotate-left"></i> 비우기
+                </button>
+                <button id="startSpinBtn" onclick="startRaffle()" class="w-2/3 bg-gradient-to-r from-emerald-600 via-emerald-700 to-amber-700 text-white py-4 px-6 rounded-xl font-bold text-lg tracking-wider forest-shadow flex items-center justify-center gap-2 hover:brightness-105 active:scale-95 transition-all">
+                    <i class="fa-solid fa-seedling"></i> 숲 바람 바람막이!
+                </button>
+            </div>
+        </section>
+
+        <section class="lg:col-span-7 flex flex-col gap-6">
+            
+            <!-- 슬롯머신 뷰포트 극장 -->
+            <div class="forest-card rounded-3xl p-6 forest-shadow flex flex-col justify-center items-center min-h-[420px] relative overflow-hidden">
+                
+                <!-- 대기 및 준비 완료 화면 -->
+                <div id="standbyDisplay" class="flex flex-col items-center justify-center text-center py-12 relative z-10">
+                    <div class="w-24 h-24 rounded-full bg-emerald-50 flex items-center justify-center mb-6 border border-emerald-200/60 animate-pulse">
+                        <i class="fa-solid fa-campground text-4xl text-emerald-700"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold text-emerald-950 tracking-tight mb-2" style="font-family: 'Gowun Batang', serif;">설레는 숲속 나무통 대기 중</h3>
+                    <p class="text-emerald-800/80 text-sm max-w-sm leading-relaxed">
+                        나무 줄기에 이름을 올리고 인원을 설정한 후<br>
+                        <span class="text-emerald-700 font-bold">추첨 시작!</span> 버튼을 눌러보세요.
+                    </p>
+                </div>
+
+                <!-- 실시간으로 슬롯 릴들이 올라오는 컨테이너 -->
+                <div id="activeSpinDisplay" class="w-full hidden flex-col gap-4 py-4 max-h-[380px] overflow-y-auto pr-1 relative z-10">
+                    <!-- 동적 슬롯머신 주입 영역 -->
+                </div>
+
+                <!-- 최종 결과 발표 피날레 보드 -->
+                <div id="winnersRevealStage" class="hidden flex-col items-center justify-center text-center py-4 w-full relative z-10">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 bg-amber-100 text-amber-800 border border-amber-200/50 rounded-full mb-4 text-xs font-bold tracking-widest uppercase animate-pulse">
+                        <i class="fa-solid fa-trophy text-amber-600"></i> TODAY'S HERO
+                    </div>
+                    <h2 class="text-3xl font-bold text-emerald-950 mb-6" style="font-family: 'Gowun Batang', serif;">🎉 오늘의 숲이 부른 발표자 🎉</h2>
+                    
+                    <!-- 당첨자 카드 보드 -->
+                    <div id="winnersListContainer" class="flex flex-wrap gap-4 justify-center items-center max-w-xl mb-8">
+                        <!-- 입체 줌인 카드로 교체 -->
+                    </div>
+
+                    <div class="flex gap-4">
+                        <button onclick="reSpin()" class="bg-gradient-to-r from-emerald-600 to-amber-700 hover:brightness-105 text-white px-6 py-3 rounded-xl font-bold text-sm tracking-wide transition duration-200 flex items-center gap-2 forest-shadow">
+                            <i class="fa-solid fa-repeat"></i> 한번 더 바람 불기!
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="forest-card rounded-3xl p-5 forest-shadow">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-xs font-bold text-emerald-900/80 flex items-center gap-2">
+                        <i class="fa-solid fa-clipboard-list text-emerald-600"></i> 숲이 기억하는 역대 당첨 목록
+                    </h3>
+                    <button onclick="clearHistory()" class="text-xs text-stone-400 hover:text-rose-500 transition-colors flex items-center gap-1 font-semibold">
+                        <i class="fa-solid fa-trash-can"></i> 역사 지우기
+                    </button>
+                </div>
+                
+                <div id="historyContainer" class="flex flex-wrap gap-2 text-sm max-h-[110px] overflow-y-auto">
+                    <p id="emptyHistoryText" class="text-xs text-stone-400 italic py-1">아직 선택된 사람이 없습니다.</p>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <div class="fixed bottom-0 left-0 w-full pointer-events-none z-0 overflow-hidden h-32 md:h-48">
+        <svg class="absolute bottom-0 w-full h-full opacity-40" viewBox="0 0 1440 120" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- 뒤쪽 먼 산 일러스트 -->
+            <path d="M0,80 Q360,30 720,80 T1440,80 L1440,120 L0,120 Z" fill="#b9cbaf"/>
+        </svg>
+        <svg class="absolute bottom-0 w-full h-full opacity-70" viewBox="0 0 1440 120" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- 중간 나무 구릉 일러스트 -->
+            <path d="M0,100 Q400,60 800,100 T1440,100 L1440,120 L0,120 Z" fill="#91af88"/>
+        </svg>
+        <!-- 아름다운 실루엣 나뭇가지 장식 (양쪽 코너) -->
+        <div class="absolute bottom-0 left-4 w-12 h-20 md:w-20 md:h-32 text-emerald-800/20">
+            <svg viewBox="0 0 100 150" class="w-full h-full fill-current">
+                <path d="M10,150 Q30,80 50,20 Q60,50 40,90 Q80,70 60,110 Q90,110 50,140 Q30,140 10,150 Z"/>
+            </svg>
+        </div>
+        <div class="absolute bottom-0 right-4 w-12 h-20 md:w-20 md:h-32 text-emerald-800/20 transform scale-x-[-1]">
+            <svg viewBox="0 0 100 150" class="w-full h-full fill-current">
+                <path d="M10,150 Q30,80 50,20 Q60,50 40,90 Q80,70 60,110 Q90,110 50,140 Q30,140 10,150 Z"/>
+            </svg>
+        </div>
+    </div>
+
+    <!-- 커스텀 인앱 토스트 경고창 -->
+    <div id="customAlert" class="fixed top-8 left-1/2 -translate-x-1/2 z-50 transform -translate-y-24 opacity-0 pointer-events-none transition-all duration-300 ease-out max-w-md w-11/12">
+        <div class="bg-stone-900 border-2 border-emerald-500/30 rounded-2xl p-5 shadow-[0_10px_30px_rgba(46,117,89,0.15)] flex items-start gap-4">
+            <div class="p-3 bg-emerald-500/10 text-emerald-400 rounded-xl">
+                <i class="fa-solid fa-feather-pointed text-2xl"></i>
+            </div>
+            <div class="flex-grow">
+                <h4 class="font-bold text-stone-200 text-lg mb-1">숲길이 막혔습니다</h4>
+                <p id="alertMessage" class="text-stone-300 text-sm font-light">입력 정보를 다시 한 번 가볍게 두드려주세요.</p>
+            </div>
+            <button onclick="closeAlert()" class="text-stone-500 hover:text-stone-300 transition-colors">
+                <i class="fa-solid fa-times text-lg"></i>
+            </button>
+        </div>
+    </div>
+
+    <footer class="w-full max-w-6xl mx-auto text-center py-6 border-t border-emerald-100 relative z-10">
+        <p class="text-xs text-emerald-900/40 tracking-wider font-mono">
+            &copy; 2026 Warm Forest Cabin Presenter. Pure Natural UI Theme. All Rights Reserved.
+        </p>
+    </footer>
+
+    <script>
+        // =========================================================================
+        // [1] 사운드 이펙트 & 볼륨 환경 설정 (자체 숲속 튜닝 가능)
+        // =========================================================================
+        let soundOn = true;
+        let audioCtx = null;
+
+        const SOUND_URLS = {
+            drumroll: 'https://assets.mixkit.co/active_storage/sfx/2568/2568-84.wav',  // 가볍고 정제된 드럼/시계소리
+            fanfare: 'https://assets.mixkit.co/active_storage/sfx/2019/2019-84.wav'     // 오작동 시 대체를 위한 팡파르
+        };
+
+        const audioElements = {
+            drumroll: new Audio(SOUND_URLS.drumroll),
+            fanfare: new Audio(SOUND_URLS.fanfare)
+        };
+
+        audioElements.drumroll.loop = true;
+        audioElements.drumroll.volume = 0.45;
+        audioElements.fanfare.volume = 0.65;
+
+        function initAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        const SynthSound = {
+            playTick(frequency = 330, duration = 0.05) {
+                if (!soundOn) return;
+                try {
+                    initAudioContext();
+                    const osc = audioCtx.createOscillator();
+                    const gainNode = audioCtx.createGain();
+                    
+                    osc.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+                    
+                    // 청아하고 평화로운 분위기의 사인 파형 사용 (맑은 숲속 물방울 소리)
+                    osc.type = 'sine'; 
+                    osc.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+                    
+                    gainNode.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                    
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + duration);
+                } catch(e) { console.warn("Synth tick failed: ", e); }
+            },
+
+            // 맑은 숲의 요정이 연주하는 펜타토닉 멜로디 팡파르 (힐링풍 메이저 코드)
+            playFanfare() {
+                if (!soundOn) return;
+                try {
+                    initAudioContext();
+                    const now = audioCtx.currentTime;
+                    // 자연스러운 울림을 유도하는 메이저 코드 진행 (C5 - E5 - G5 - C6)
+                    const chord = [523.25, 659.25, 783.99, 1046.50]; 
+                    
+                    chord.forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gainNode = audioCtx.createGain();
+                        
+                        osc.connect(gainNode);
+                        gainNode.connect(audioCtx.destination);
+                        
+                        // 하프와 벨을 연상시키는 사인파 합성 방식
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + (idx * 0.15));
+                        
+                        gainNode.gain.setValueAtTime(0, now);
+                        gainNode.gain.linearRampToValueAtTime(0.12, now + (idx * 0.15) + 0.05);
+                        gainNode.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+                        
+                        osc.start(now + (idx * 0.15));
+                        osc.stop(now + 1.8);
+                    });
+                } catch(e) { console.warn("Synth fanfare failed: ", e); }
+            }
+        };
+
+        function toggleSound() {
+            soundOn = !soundOn;
+            const icon = document.getElementById('soundIcon');
+            const text = document.getElementById('soundText');
+            const btn = document.getElementById('soundToggleBtn');
+
+            if (soundOn) {
+                icon.className = 'fa-solid fa-volume-high';
+                text.innerText = '효과음 ON';
+                btn.className = 'w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition duration-200';
+                initAudioContext();
+            } else {
+                icon.className = 'fa-solid fa-volume-xmark';
+                text.innerText = '효과음 OFF';
+                btn.className = 'w-full bg-stone-100 hover:bg-stone-200 text-stone-400 border border-stone-200 font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition duration-200';
+                audioElements.drumroll.pause();
+                audioElements.fanfare.pause();
+            }
+        }
+
+        // =========================================================================
+        // [2] 명단 로딩 & 감성 예외 처리
+        // =========================================================================
+        const SAMPLE_NAMES = [
+            "솔바람", "이슬아", "나뭇잎", "달무리", "꽃가루", "단풍이", 
+            "밤송이", "다람쥐", "시냇물", "민들레", "숲그늘", "아지랑이"
+        ];
+
+        document.getElementById('namesInput').addEventListener('input', updateInputCount);
+
+        function updateInputCount() {
+            const list = getParsedList();
+            document.getElementById('nameCountBadge').innerText = `현재 참가: ${list.length}명`;
+        }
+
+        function loadSampleData() {
+            document.getElementById('namesInput').value = SAMPLE_NAMES.join('\n');
+            updateInputCount();
+            confetti({ particleCount: 20, spread: 30, colors: ['#a7f3d0', '#fef08a', '#fcd34d'], origin: { y: 0.8 } });
+        }
+
+        function getParsedList() {
+            const raw = document.getElementById('namesInput').value;
+            if (!raw.trim()) return [];
+            return [...new Set(
+                raw.split(/[\n,]+/)
+                .map(name => name.trim())
+                .filter(name => name.length > 0)
+            )];
+        }
+
+        function showCustomAlert(message) {
+            const alertBox = document.getElementById('customAlert');
+            document.getElementById('alertMessage').innerText = message;
+            alertBox.classList.remove('opacity-0', '-translate-y-24', 'pointer-events-none');
+            alertBox.classList.add('opacity-100', 'translate-y-0');
+
+            setTimeout(closeAlert, 4000);
+        }
+
+        function closeAlert() {
+            const alertBox = document.getElementById('customAlert');
+            alertBox.classList.remove('opacity-100', 'translate-y-0');
+            alertBox.classList.add('opacity-0', '-translate-y-24', 'pointer-events-none');
+        }
+
+        // =========================================================================
+        // [3] 슬롯머신 감속 추첨 메인 루프 (자연스러운 회전 연출)
+        // =========================================================================
+        let isSpinning = false;
+        let internalWinnersLog = [];
+
+        function startRaffle() {
+            if (isSpinning) return;
+
+            initAudioContext();
+
+            const candidates = getParsedList();
+            const rawWinnerCount = document.getElementById('winnerCount').value;
+            const wantedCount = parseInt(rawWinnerCount, 10);
+
+            if (candidates.length === 0) {
+                showCustomAlert("숲에 머무를 인연들의 이름을 먼저 채워주세요!");
+                return;
+            }
+            if (isNaN(wantedCount) || wantedCount < 1) {
+                showCustomAlert("선발할 인원수는 1명 이상의 온전한 숫자로 기입해주셔요.");
+                return;
+            }
+            if (wantedCount > candidates.length) {
+                showCustomAlert(`찾으시는 인원(${wantedCount}명)이 후보자들(${candidates.length}명)보다 많습니다. 명단을 늘려주시길 부탁드려요.`);
+                return;
+            }
+
+            isSpinning = true;
+            document.getElementById('startSpinBtn').disabled = true;
+            document.getElementById('startSpinBtn').classList.add('opacity-50', 'cursor-not-allowed');
+
+            document.getElementById('standbyDisplay').classList.add('hidden');
+            document.getElementById('winnersRevealStage').classList.add('hidden');
+            const activeSpinDisplay = document.getElementById('activeSpinDisplay');
+            activeSpinDisplay.innerHTML = '';
+            activeSpinDisplay.classList.remove('hidden');
+            activeSpinDisplay.classList.add('flex');
+
+            const shuffled = [...candidates].sort(() => 0.5 - Math.random());
+            const finalWinnersList = shuffled.slice(0, wantedCount);
+
+            const userDuration = parseInt(document.getElementById('spinDuration').value, 10) * 1000;
+            let finishedSlots = 0;
+
+            if (soundOn) {
+                audioElements.drumroll.currentTime = 0;
+                audioElements.drumroll.play().catch(() => {
+                    const synthInterval = setInterval(() => {
+                        if (!isSpinning) {
+                            clearInterval(synthInterval);
+                            return;
+                        }
+                        SynthSound.playTick(180, 0.04);
+                    }, 100);
+                });
+            }
+
+            finalWinnersList.forEach((winner, idx) => {
+                const slotWindow = document.createElement('div');
+                slotWindow.className = 'slot-window w-full rounded-2xl shadow-inner flex flex-col justify-start relative';
+                
+                const slotReel = document.createElement('div');
+                slotReel.className = 'slot-reel flex flex-col';
+                slotReel.id = `reel_${idx}`;
+                
+                const totalScrollCycles = 32 + (idx * 10);
+                const reelElementArray = [];
+                
+                for (let i = 0; i < totalScrollCycles - 1; i++) {
+                    const randomPickName = candidates[Math.floor(Math.random() * candidates.length)];
+                    reelElementArray.push(randomPickName);
+                }
+                reelElementArray.push(winner);
+
+                reelElementArray.forEach(name => {
+                    const item = document.createElement('div');
+                    item.className = 'slot-item text-stone-600';
+                    item.innerHTML = `<span class="bg-gradient-to-r from-emerald-900 to-emerald-700 bg-clip-text text-transparent font-extrabold">${name}</span>`;
+                    slotReel.appendChild(item);
+                });
+
+                slotWindow.appendChild(slotReel);
+                activeSpinDisplay.appendChild(slotWindow);
+
+                const currentSlotDuration = userDuration + (idx * 900);
+                slotReel.style.transition = `transform ${currentSlotDuration}ms cubic-bezier(0.12, 0.85, 0.22, 1)`;
+
+                let tickIndex = 0;
+                const totalTicks = totalScrollCycles - 1;
+                const tickIntervalBase = currentSlotDuration / totalTicks;
+                
+                function tickLoop() {
+                    if (tickIndex < totalTicks) {
+                        // 맑고 높은 나뭇잎 이슬 소리 튜닝
+                        SynthSound.playTick(300 + (tickIndex * 4), 0.04);
+                        tickIndex++;
+                        setTimeout(tickLoop, tickIntervalBase * Math.pow(1.05, tickIndex/4));
+                    }
+                }
+                setTimeout(tickLoop, 50);
+
+                setTimeout(() => {
+                    const offsetVal = -(totalScrollCycles - 1) * 140;
+                    slotReel.style.transform = `translateY(${offsetVal}px)`;
+                }, 100);
+
+                // 슬롯 릴 정지 시 피드백 연출
+                setTimeout(() => {
+                    finishedSlots++;
+                    const winnerItem = slotReel.lastChild;
+                    // 아늑한 숲 테마에 어울리는 포근한 나뭇잎 왕관
+                    winnerItem.innerHTML = `<span class="text-amber-600 font-extrabold drop-shadow-[0_2px_4px_rgba(217,119,6,0.2)] flex items-center gap-3 animate-bounce"><i class="fa-solid fa-leaf text-emerald-600 text-3xl"></i> ${winner}</span>`;
+                    
+                    if (finishedSlots === finalWinnersList.length) {
+                        celebrateWinners(finalWinnersList);
+                    }
+                }, currentSlotDuration);
+            });
+        }
+
+        // =========================================================================
+        // [4] 피날레 감성 폭죽 연출 (자연 일러스트톤 파스텔 색상 조합)
+        // =========================================================================
+        function celebrateWinners(winners) {
+            isSpinning = false;
+            document.getElementById('startSpinBtn').disabled = false;
+            document.getElementById('startSpinBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+
+            audioElements.drumroll.pause();
+
+            if (soundOn) {
+                audioElements.fanfare.currentTime = 0;
+                audioElements.fanfare.play().catch(() => {
+                    SynthSound.playFanfare();
+                });
+            } else {
+                audioElements.fanfare.pause();
+            }
+
+            // 숲속 자연의 숲과 들풀을 상징하는 그린/앰버/크림 톤 파스텔 폭죽 발사!
+            igniteForestConfetti();
+
+            setTimeout(() => {
+                const activeSpinDisplay = document.getElementById('activeSpinDisplay');
+                activeSpinDisplay.classList.add('hidden');
+                activeSpinDisplay.classList.remove('flex');
+
+                const revealStage = document.getElementById('winnersRevealStage');
+                const listContainer = document.getElementById('winnersListContainer');
+                listContainer.innerHTML = '';
+
+                winners.forEach((winner, idx) => {
+                    const badgeCard = document.createElement('div');
+                    badgeCard.className = "winner-animation bg-gradient-to-r from-emerald-50 to-amber-50 hover:from-emerald-100 hover:to-amber-100 border-2 border-emerald-600/60 px-10 py-6 rounded-2xl text-4xl font-extrabold text-emerald-950 forest-shadow flex items-center gap-3 hover:scale-105 transition-all duration-300 cursor-pointer";
+                    badgeCard.style.animationDelay = `${idx * 150}ms`;
+                    badgeCard.innerHTML = `<i class="fa-solid fa-feather text-amber-600 animate-bounce"></i> ${winner}`;
+                    
+                    listContainer.appendChild(badgeCard);
+                    pushHistoryLog(winner);
+                });
+
+                revealStage.classList.remove('hidden');
+                revealStage.classList.add('flex');
+            }, 800);
+        }
+
+        function pushHistoryLog(winner) {
+            const container = document.getElementById('historyContainer');
+            const emptyText = document.getElementById('emptyHistoryText');
+            if (emptyText) emptyText.remove();
+
+            internalWinnersLog.unshift(winner);
+
+            const badge = document.createElement('span');
+            badge.className = "bg-emerald-50 text-emerald-950 border border-emerald-200/60 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 hover:border-emerald-400 hover:text-emerald-800 transition-all cursor-default animate-[warmZoom_0.3s_ease-out]";
+            
+            const now = new Date();
+            const timeStamp = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+            
+            badge.innerHTML = `<i class="fa-solid fa-seedling text-emerald-600 text-[10px]"></i> ${winner} <span class="text-[9px] text-stone-400 font-mono">${timeStamp}</span>`;
+            
+            container.insertBefore(badge, container.firstChild);
+        }
+
+        function clearHistory() {
+            internalWinnersLog = [];
+            const container = document.getElementById('historyContainer');
+            container.innerHTML = `<p id="emptyHistoryText" class="text-xs text-stone-400 italic py-1">아직 선택된 사람이 없습니다.</p>`;
+        }
+
+        function reSpin() {
+            document.getElementById('winnersRevealStage').classList.add('hidden');
+            startRaffle();
+        }
+
+        function resetAll() {
+            document.getElementById('namesInput').value = '';
+            document.getElementById('winnerCount').value = '1';
+            document.getElementById('nameCountBadge').innerText = '현재 참가: 0명';
+            
+            document.getElementById('winnersRevealStage').classList.add('hidden');
+            document.getElementById('activeSpinDisplay').classList.add('hidden');
+            document.getElementById('standbyDisplay').classList.remove('hidden');
+            
+            clearHistory();
+        }
+
+        // =========================================================================
+        // [5] 숲속 테마 전용 은은한 파스텔 폭죽 연출 (Natural Sparkle)
+        // =========================================================================
+        function igniteForestConfetti() {
+            const duration = 2.5 * 1000;
+            const animationEnd = Date.now() + duration;
+            // 피톤치드 세이지그린, 나뭇잎 에메랄드, 따뜻한 아침햇살 크림 골드 컬러 믹스
+            const forestColors = ['#2e7559', '#8fb491', '#f59e0b', '#fef08a', '#e1ecd2'];
+            const defaults = { startVelocity: 25, spread: 360, ticks: 60, zIndex: 100, colors: forestColors };
+
+            function randomInRange(min, max) {
+                return Math.random() * (max - min) + min;
+            }
+
+            const interval = setInterval(function() {
+                const timeLeft = animationEnd - Date.now();
+
+                if (timeLeft <= 0) {
+                    return clearInterval(interval);
+                }
+
+                const particleCount = 45 * (timeLeft / duration);
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
+        }
+    </script>
+</body>
+</html>
